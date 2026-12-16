@@ -1,0 +1,14 @@
+{
+  "name": "jarvis-trade",
+  "version": "0.1.0",
+  "description": "Jarvis: assistente de voz com motor de regras de trade (Preditor Sniper) e controle de luzes com lista fechada",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test",
+    "backtest": "node scripts/backtest.js"
+  },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}
