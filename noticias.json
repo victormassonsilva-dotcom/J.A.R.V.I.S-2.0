@@ -1,0 +1,30 @@
+{
+  "_aviso": "Só estas fontes são lidas. Para acrescentar uma, copie uma linha e troque id, nome e url (RSS ou Atom, https). Endereços conferidos em páginas públicas em out/2026; se algum falhar, troque aqui.",
+  "feeds": [
+    {
+      "id": "bbc-mundo",
+      "nome": "BBC News (mundo, em inglês)",
+      "url": "https://feeds.bbci.co.uk/news/world/rss.xml"
+    },
+    {
+      "id": "bbc-brasil",
+      "nome": "BBC News Brasil",
+      "url": "https://feeds.bbci.co.uk/portuguese/rss.xml"
+    },
+    {
+      "id": "aljazeera",
+      "nome": "Al Jazeera (inglês)",
+      "url": "https://www.aljazeera.com/xml/rss/all.xml"
+    },
+    {
+      "id": "guardian-mundo",
+      "nome": "The Guardian (mundo)",
+      "url": "https://www.theguardian.com/world/rss"
+    },
+    {
+      "id": "guardian-negocios",
+      "nome": "The Guardian (negócios)",
+      "url": "https://www.theguardian.com/uk/business/rss"
+    }
+  ]
+}

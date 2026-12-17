@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>J.A.R.V.I.S.</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background:
+  linear-gradient(rgba(0,0,0,.42), rgba(0,0,0,.42)),
+  url("https://science.nasa.gov/wp-content/uploads/2023/04/sombrero-galaxy-hubble-jpg.webp")
+  center / cover no-repeat fixed,
+  #020304;
+      font-family: Arial, sans-serif;
+      color: #c1c8ca;
+    }
+
+    #globeViz {
+      position: fixed;
+      inset: 0;
+    }
+
+    #globeViz canvas {
+      display: block;
+      filter: grayscale(1) brightness(.78) contrast(1.15);
+    }
+
+    .menu-button {
+      position: fixed;
+      z-index: 3;
+      top: 25px;
+      left: 25px;
+      width: 38px;
+      height: 38px;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 5px;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .menu-button span {
+      display: block;
+      width: 17px;
+      height: 1px;
+      background: #e7ebec;
+      transition: width .2s;
+    }
+
+    .menu-button span:nth-child(2) { width: 12px; }
+    .menu-button:hover span:nth-child(2) { width: 17px; }
+
+    .menu-panel {
+      position: fixed;
+      z-index: 2;
+      top: 70px;
+      left: 25px;
+      width: 225px;
+      max-height: calc(100% - 100px);
+      overflow-y: auto;
+      padding: 7px;
+      border: 1px solid rgba(225, 235, 238, .14);
+      background: rgba(5, 8, 10, .9);
+      backdrop-filter: blur(12px);
+      opacity: 0;
+      transform: translateY(-7px);
+      pointer-events: none;
+      transition: opacity .2s, transform .2s;
+    }
+
+    .menu-panel.open {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .menu-option {
+      width: 100%;
+      padding: 12px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 0;
+      color: #c1c8ca;
+      background: transparent;
+      font: 10px Arial, sans-serif;
+      letter-spacing: .16em;
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .menu-option:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, .05);
+    }
+
+    .menu-sep { height: 1px; margin: 6px 4px; background: rgba(225, 235, 238, .12); }
+
+    .indicator {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #555c5e;
+    }
+
+    .menu-option[aria-pressed="true"] .indicator {
+      background: #f2f5f6;
+      box-shadow: 0 0 8px rgba(235, 245, 248, .8);
+    }
+
+    /* ───── painel de notícias ───── */
+    .news-panel {
+      position: fixed;
+      z-index: 2;
+      top: 25px;
+      right: 25px;
+      bottom: 95px;
+      width: 370px;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid rgba(225, 235, 238, .14);
+      background: rgba(5, 8, 10, .86);
+      backdrop-filter: blur(12px);
+      transition: opacity .2s, transform .2s;
+    }
+    .news-panel.hidden { opacity: 0; transform: translateX(14px); pointer-events: none; }
+    .np-head { padding: 14px 14px 10px; border-bottom: 1px solid rgba(225, 235, 238, .1); }
+    .np-title { font-size: 10px; letter-spacing: .22em; color: #f2f5f6; display: flex; justify-content: space-between; align-items: center; }
+    .np-status { margin-top: 6px; font-size: 9px; letter-spacing: .12em; color: #7d8588; }
+    .np-filter { background: transparent; border: 1px solid rgba(225, 235, 238, .2); color: #c1c8ca; font: 9px Arial; letter-spacing: .14em; padding: 4px 8px; cursor: pointer; }
+    .np-filter[aria-pressed="true"] { color: #fff; border-color: #f2f5f6; }
+    .np-body { flex: 1; overflow-y: auto; padding: 6px; }
+    .news-item { width: 100%; display: block; text-align: left; padding: 10px; border: 0; border-bottom: 1px solid rgba(225, 235, 238, .07); background: transparent; color: #c1c8ca; cursor: pointer; font-family: Arial, sans-serif; }
+    .news-item:hover { background: rgba(255, 255, 255, .05); color: #fff; }
+    .ni-sev { font-size: 8px; letter-spacing: .1em; color: #f2f5f6; margin-right: 6px; }
+    .ni-title { font-size: 12.5px; line-height: 1.4; }
+    .ni-meta { margin-top: 5px; font-size: 9px; letter-spacing: .08em; color: #7d8588; }
+    .back { background: transparent; border: 0; color: #c1c8ca; font: 9px Arial; letter-spacing: .16em; cursor: pointer; padding: 8px 4px; }
+    .back:hover { color: #fff; }
+    .det { padding: 6px 10px 14px; }
+    .det h2 { font-size: 15px; line-height: 1.4; font-weight: normal; color: #f2f5f6; margin: 6px 0; }
+    .det .meta { font-size: 10px; color: #7d8588; letter-spacing: .06em; }
+    .det .sec { margin: 16px 0 6px; font-size: 9px; letter-spacing: .2em; color: #8d9598; }
+    .det ul { margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.5; }
+    .det li { margin-bottom: 6px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { padding: 4px 8px; border: 1px solid rgba(225, 235, 238, .25); font-size: 10px; letter-spacing: .1em; color: #e7ebec; }
+    .note { margin-top: 12px; font-size: 10.5px; line-height: 1.5; color: #7d8588; }
+    .det a, .det .act { display: inline-block; margin: 14px 12px 0 0; padding: 8px 10px; border: 1px solid rgba(225, 235, 238, .25); background: transparent; color: #e7ebec; font: 9px Arial; letter-spacing: .16em; text-decoration: none; cursor: pointer; }
+    .det a:hover, .det .act:hover { background: rgba(255, 255, 255, .07); }
+
+    /* ───── barra de comando e respostas ───── */
+    .cmd {
+      position: fixed;
+      z-index: 3;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      width: min(620px, calc(100% - 50px));
+      display: flex;
+      gap: 6px;
+    }
+    .cmd input {
+      flex: 1;
+      padding: 12px 14px;
+      color: #e7ebec;
+      background: rgba(5, 8, 10, .88);
+      border: 1px solid rgba(225, 235, 238, .18);
+      font: 13px Arial, sans-serif;
+      outline: none;
+    }
+    .cmd input:focus { border-color: rgba(225, 235, 238, .5); }
+    .cmd button { padding: 0 14px; color: #c1c8ca; background: rgba(5, 8, 10, .88); border: 1px solid rgba(225, 235, 238, .18); font: 10px Arial; letter-spacing: .14em; cursor: pointer; }
+    .cmd button:hover { color: #fff; }
+    .reply {
+      position: fixed;
+      z-index: 3;
+      left: 50%;
+      bottom: 78px;
+      transform: translateX(-50%);
+      width: min(620px, calc(100% - 50px));
+      max-height: 34vh;
+      overflow-y: auto;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #e7ebec;
+      background: rgba(5, 8, 10, .9);
+      border: 1px solid rgba(225, 235, 238, .14);
+      white-space: pre-wrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .25s;
+    }
+    .reply.show { opacity: 1; pointer-events: auto; }
+    .reply .q { color: #7d8588; font-size: 11px; margin-bottom: 6px; }
+    .toast {
+      position: fixed;
+      z-index: 4;
+      top: 25px;
+      left: 50%;
+      transform: translate(-50%, -12px);
+      max-width: min(560px, calc(100% - 120px));
+      padding: 12px 16px;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: #fff;
+      background: rgba(5, 8, 10, .94);
+      border: 1px solid rgba(255, 255, 255, .5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .3s, transform .3s;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast b { letter-spacing: .18em; font-size: 9px; display: block; margin-bottom: 4px; color: #aab3b6; }
+
+    @media (max-width: 760px) {
+      .news-panel { top: auto; left: 10px; right: 10px; bottom: 84px; width: auto; height: 42%; }
+      .reply { bottom: calc(42% + 90px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="globeViz"></div>
+
+  <button
+    class="menu-button"
+    id="menuButton"
+    aria-label="Abrir menu"
+    aria-expanded="false">
+    <span></span><span></span><span></span>
+  </button>
+
+  <nav class="menu-panel" id="menuPanel" aria-hidden="true">
+    <button class="menu-option" data-layer="connections" aria-pressed="true">
+      CONEXÕES <i class="indicator"></i>
+    </button>
+    <button class="menu-option" data-layer="cities" aria-pressed="true">
+      CIDADES <i class="indicator"></i>
+    </button>
+    <button class="menu-option" data-layer="names" aria-pressed="false">
+      NOMES <i class="indicator"></i>
+    </button>
+    <div class="menu-sep"></div>
+    <button class="menu-option" data-layer="news" aria-pressed="true">
+      NOTÍCIAS NO MAPA <i class="indicator"></i>
+    </button>
+    <button class="menu-option" data-layer="impacts" aria-pressed="true">
+      REPERCUSSÕES <i class="indicator"></i>
+    </button>
+    <button class="menu-option" data-layer="panel" aria-pressed="true">
+      PAINEL DE NOTÍCIAS <i class="indicator"></i>
+    </button>
+    <div class="menu-sep"></div>
+    <button class="menu-option" data-layer="wake" aria-pressed="false">
+      ESCUTA "JARVIS" <i class="indicator"></i>
+    </button>
+    <button class="menu-option" data-layer="alertVoice" aria-pressed="false">
+      ALERTAS POR VOZ <i class="indicator"></i>
+    </button>
+    <button class="menu-option" data-layer="voice" aria-pressed="true">
+      VOZ DO JARVIS <i class="indicator"></i>
+    </button>
+    <div class="menu-sep"></div>
+    <a class="menu-option" href="/chat.html">CONVERSA COMPLETA</a>
+    <button class="menu-option" id="panicBtn">DESLIGAR TUDO</button>
+  </nav>
+
+  <aside class="news-panel" id="newsPanel" aria-label="Notícias do mundo">
+    <div class="np-head">
+      <div class="np-title"><span>MUNDO · AO VIVO</span><button class="np-filter" id="onlyHigh" aria-pressed="false">SÓ ALTA</button></div>
+      <div class="np-status" id="npStatus">CONECTANDO AO JARVIS…</div>
+    </div>
+    <div class="np-body" id="npBody"></div>
+  </aside>
+
+  <div class="toast" id="toast" role="status"></div>
+  <div class="reply" id="reply" aria-live="polite"></div>
+
+  <div class="cmd">
+    <input id="cmdInput" placeholder="Pergunte ao Jarvis: o que está acontecendo no mundo?" autocomplete="off">
+    <button id="cmdMic" title="Falar">VOZ</button>
+    <button id="cmdSend">ENVIAR</button>
+  </div>
+
+  <script src="/vendor/globe.gl.min.js"></script>
+  <script src="/mundo-dados.js"></script>
+  <script>
+    const london = {
+      name: "Londres",
+      lat: 51.5072,
+      lng: -0.1276
+    };
+
+    const cities = [
+      london,
+
+      { name: "Nova York", lat: 40.7128, lng: -74.0060 },
+      { name: "Washington", lat: 38.9072, lng: -77.0369 },
+      { name: "Toronto", lat: 43.6532, lng: -79.3832 },
+      { name: "Cidade do México", lat: 19.4326, lng: -99.1332 },
+      { name: "Cidade do Panamá", lat: 8.9824, lng: -79.5199 },
+      { name: "Bogotá", lat: 4.7110, lng: -74.0721 },
+      { name: "Lima", lat: -12.0464, lng: -77.0428 },
+      { name: "São Paulo", lat: -23.5505, lng: -46.6333 },
+      { name: "Buenos Aires", lat: -34.6037, lng: -58.3816 },
+      { name: "Santiago", lat: -33.4489, lng: -70.6693 },
+
+      { name: "Dublin", lat: 53.3498, lng: -6.2603 },
+      { name: "Paris", lat: 48.8566, lng: 2.3522 },
+      { name: "Bruxelas", lat: 50.8503, lng: 4.3517 },
+      { name: "Amsterdã", lat: 52.3676, lng: 4.9041 },
+      { name: "Berlim", lat: 52.5200, lng: 13.4050 },
+      { name: "Madri", lat: 40.4168, lng: -3.7038 },
+      { name: "Lisboa", lat: 38.7223, lng: -9.1393 },
+      { name: "Roma", lat: 41.9028, lng: 12.4964 },
+      { name: "Zurique", lat: 47.3769, lng: 8.5417 },
+      { name: "Oslo", lat: 59.9139, lng: 10.7522 },
+      { name: "Estocolmo", lat: 59.3293, lng: 18.0686 },
+      { name: "Helsinque", lat: 60.1699, lng: 24.9384 },
+      { name: "Varsóvia", lat: 52.2297, lng: 21.0122 },
+      { name: "Kiev", lat: 50.4501, lng: 30.5234 },
+      { name: "Moscou", lat: 55.7558, lng: 37.6173 },
+      { name: "Istambul", lat: 41.0082, lng: 28.9784 },
+      { name: "Reykjavík", lat: 64.1466, lng: -21.9426 },
+
+      { name: "Cairo", lat: 30.0444, lng: 31.2357 },
+      { name: "Lagos", lat: 6.5244, lng: 3.3792 },
+      { name: "Nairóbi", lat: -1.2921, lng: 36.8219 },
+      { name: "Joanesburgo", lat: -26.2041, lng: 28.0473 },
+      { name: "Gaborone", lat: -24.6282, lng: 25.9231 },
+      { name: "Dubai", lat: 25.2048, lng: 55.2708 },
+      { name: "Riad", lat: 24.7136, lng: 46.6753 },
+
+      { name: "Mumbai", lat: 19.0760, lng: 72.8777 },
+      { name: "Nova Délhi", lat: 28.6139, lng: 77.2090 },
+      { name: "Bangkok", lat: 13.7563, lng: 100.5018 },
+      { name: "Singapura", lat: 1.3521, lng: 103.8198 },
+      { name: "Jacarta", lat: -6.2088, lng: 106.8456 },
+      { name: "Pequim", lat: 39.9042, lng: 116.4074 },
+      { name: "Xangai", lat: 31.2304, lng: 121.4737 },
+      { name: "Hong Kong", lat: 22.3193, lng: 114.1694 },
+      { name: "Seul", lat: 37.5665, lng: 126.9780 },
+      { name: "Tóquio", lat: 35.6895, lng: 139.6917 },
+      { name: "Taipé", lat: 25.0330, lng: 121.5654 },
+
+      { name: "Sydney", lat: -33.8688, lng: 151.2093 },
+      { name: "Canberra", lat: -35.2809, lng: 149.1300 },
+      { name: "Auckland", lat: -36.8485, lng: 174.7633 }
+    ];
+
+    function distanciaAngular(a, b) {
+      const rad = Math.PI / 180;
+      const lat1 = a.lat * rad;
+      const lat2 = b.lat * rad;
+      const deltaLng = (b.lng - a.lng) * rad;
+
+      const valor =
+        Math.sin(lat1) * Math.sin(lat2) +
+        Math.cos(lat1) * Math.cos(lat2) * Math.cos(deltaLng);
+
+      return Math.acos(Math.max(-1, Math.min(1, valor)));
+    }
+
+    const connections = cities.slice(1).map((city, index) => ({
+      kind: "conexao",
+      city: city.name,
+      startLat: london.lat,
+      startLng: london.lng,
+      endLat: city.lat,
+      endLng: city.lng,
+      altitude: Math.min(.38, .08 + distanciaAngular(london, city) * .1),
+      gap: (index % 7) / 7
+    }));
+
+    const globe = new Globe(document.getElementById("globeViz"), {
+      waitForGlobeReady: true,
+      animateIn: true,
+      rendererConfig: { antialias: true, alpha: true }
+    });
+
+    globe
+      .globeImageUrl("/vendor/earth-day.jpg")
+      .backgroundColor("rgba(0,0,0,0)")
+      .backgroundColor("#020304")
+      .showAtmosphere(true)
+      .atmosphereColor("#cbd3d6")
+      .atmosphereAltitude(.13)
+      .showGraticules(false)
+
+      .pointsData(cities)
+      .pointLat(d => d.lat)
+      .pointLng(d => d.lng)
+      .pointLabel(d => d.kind === "noticia" ? `${d.nome}: ${d.qtd} notícia(s)` : d.name)
+      .pointColor(d => d.kind === "noticia" ? "#ffffff" : (d.name === "Londres" ? "#ffffff" : "#dce3e5"))
+      .pointAltitude(d => d.kind === "noticia" ? d.alt : (d.name === "Londres" ? .025 : .008))
+      .pointRadius(d => d.kind === "noticia" ? d.raio : (d.name === "Londres" ? .38 : .19))
+
+      .arcsData(connections)
+      .arcStartLat(link => link.startLat)
+      .arcStartLng(link => link.startLng)
+      .arcEndLat(link => link.endLat)
+      .arcEndLng(link => link.endLng)
+      .arcAltitude(link => link.altitude)
+      .arcColor(link => `rgba(238,244,246,${link.alpha ?? .68})`)
+      .arcStroke(link => link.stroke ?? null)
+      .arcDashLength(link => link.dash ?? 1)
+      .arcDashGap(link => link.gapLen ?? 0)
+      .arcDashAnimateTime(link => link.animate ?? 0)
+      .arcLabel(link => link.label || link.city)
+
+      .ringsData([])
+      .ringLat(r => r.lat)
+      .ringLng(r => r.lng)
+      .ringMaxRadius(r => r.maxR)
+      .ringPropagationSpeed(r => r.speed)
+      .ringRepeatPeriod(r => r.period)
+      .ringColor(r => t => `rgba(255,255,255,${r.alpha * (1 - t)})`)
+
+      .labelsData([])
+      .labelLat(city => city.lat)
+      .labelLng(city => city.lng)
+      .labelText(city => city.name)
+      .labelSize(.38)
+      .labelAltitude(.018)
+      .labelColor(() => "rgba(255,255,255,.88)")
+      .labelDotRadius(.1)
+      fetch("/vendor/land.geojson")
+  .then(response => {
+    if (!response.ok) throw new Error("Não foi possível carregar os contornos.");
+    return response.json();
+  })
+  .then(data => {
+    globe
+      .polygonsData(data.features)
+      .polygonCapColor(() => "rgba(0,0,0,0)")
+      .polygonSideColor(() => "rgba(0,0,0,0)")
+      .polygonStrokeColor(() => "rgba(245,248,250,.82)")
+      .polygonAltitude(.003)
+      .polygonsTransitionDuration(0);
+  })
+  .catch(error => console.error("Erro no contorno das costas:", error));
+
+    globe.width(window.innerWidth).height(window.innerHeight);
+    globe.pointOfView({
+      lat: london.lat,
+      lng: london.lng,
+      altitude: 1.8
+    }, 0);
+
+   const controls = globe.controls();
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.15;
+controls.enableDamping = true;
+controls.dampingFactor = .08;
+controls.enableZoom = true;
+
+    const visible = {
+      connections: true,
+      cities: true,
+      names: false,
+      news: true,
+      impacts: true,
+      panel: true,
+      wake: false,
+      alertVoice: false,
+      voice: true
+    };
+
+    // ───────────────────────── mundo: dados do Jarvis ─────────────────────────
+    const $ = id => document.getElementById(id);
+    const MD = window.MundoDados;
+    let mundo = { itens: [], nos: [], arcos: [] };
+    let grafo = { pontos: [], aneis: [], arcosLigacao: [], arcosImpacto: [] };
+    let primeiraCarga = true;
+    let apenasAlta = false;
+    let detalheId = null;
+
+    function updateLayers() {
+      globe.arcsData([
+        ...(visible.connections ? connections : []),
+        ...(visible.news ? grafo.arcosLigacao : []),
+        ...(visible.impacts ? grafo.arcosImpacto : [])
+      ]);
+      globe.pointsData([
+        ...(visible.cities ? cities : []),
+        ...(visible.news ? grafo.pontos : [])
+      ]);
+      globe.ringsData(visible.news ? grafo.aneis : []);
+      globe.labelsData(visible.names
+        ? [...cities, ...(visible.news ? grafo.pontos.map(p => ({ name: p.nome, lat: p.lat, lng: p.lng })) : [])]
+        : []);
+    }
+
+    function el(tag, className, text) {
+      const e = document.createElement(tag);
+      if (className) e.className = className;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+
+    function pontosSev(n) {
+      return "●".repeat(Math.min(n, 3)) + "○".repeat(Math.max(0, 3 - n));
+    }
+
+    function listaDeNoticias() {
+      const body = $("npBody");
+      body.textContent = "";
+      detalheId = null;
+      const itens = mundo.itens.filter(i => !apenasAlta || i.severidade >= 3);
+      if (!itens.length) {
+        body.appendChild(el("div", "note", mundo.itens.length ? "Nenhuma notícia de gravidade alta agora." : "Ainda sem notícias. O Jarvis está lendo as fontes."));
+        return;
+      }
+      for (const i of itens) {
+        const b = el("button", "news-item");
+        b.dataset.id = i.id;
+        b.appendChild(el("span", "ni-sev", pontosSev(i.severidade)));
+        b.appendChild(el("span", "ni-title", i.titulo));
+        const lug = i.lugares.map(l => l.nome).join(" · ");
+        b.appendChild(el("div", "ni-meta", [i.fonte.replace(/\s*\(.*\)/, ""), MD.quandoRelativo(i.data), lug].filter(Boolean).join("  ·  ").toUpperCase()));
+        b.addEventListener("click", () => abrirNoticia(i.id));
+        body.appendChild(b);
+      }
+    }
+
+    function irPara(lat, lng) {
+      controls.autoRotate = false;
+      globe.pointOfView({ lat, lng, altitude: 1.5 }, 1200);
+      setTimeout(() => { controls.autoRotate = true; }, 25000);
+    }
+
+    function abrirNoticia(id) {
+      const i = mundo.itens.find(x => x.id === id);
+      if (!i) return;
+      detalheId = id;
+      if (i.lugares[0]) irPara(i.lugares[0].lat, i.lugares[0].lng);
+      const body = $("npBody");
+      body.textContent = "";
+      const d = el("div", "det");
+      const back = el("button", "back", "← VOLTAR");
+      back.addEventListener("click", listaDeNoticias);
+      d.appendChild(back);
+      d.appendChild(el("h2", "", i.titulo));
+      d.appendChild(el("div", "meta", [i.fonte, MD.quandoRelativo(i.data), i.lugares.map(l => l.nome).join(" · ")].filter(Boolean).join("  ·  ")));
+      d.appendChild(el("div", "sec", "TEMA E GRAVIDADE"));
+      d.appendChild(el("div", "meta", `${i.categorias.map(c => c.rotulo).join(" · ") || "GERAL"}  ·  GRAVIDADE ${MD.SEV[i.severidade] || "—"}`));
+      if (i.resumo) {
+        d.appendChild(el("div", "sec", "RESUMO DA FONTE"));
+        d.appendChild(el("div", "meta", i.resumo));
+      }
+      d.appendChild(el("div", "sec", "POSSÍVEIS IMPACTOS"));
+      if (i.hipoteses.length) {
+        const ul = el("ul");
+        i.hipoteses.forEach(h => ul.appendChild(el("li", "", h)));
+        d.appendChild(ul);
+        const chips = el("div", "chips");
+        chips.style.marginTop = "10px";
+        MD.chipsAtivos(i.ativos).forEach(c => {
+          const ch = el("span", "chip", `${c.seta} ${c.nome}`);
+          ch.title = c.dica;
+          chips.appendChild(ch);
+        });
+        d.appendChild(chips);
+      } else {
+        d.appendChild(el("div", "meta", "Nada que sugira efeito relevante nos mercados."));
+      }
+      d.appendChild(el("div", "note", "▲ pressão de alta possível · ▼ pressão de baixa possível · ◆ efeito incerto. São hipóteses gerais, não previsões: o mercado pode já ter reagido e o efeito real depende do contexto. Não é recomendação de compra ou venda."));
+      const url = MD.seguro(i.link);
+      if (url) {
+        const a = el("a", "", "ABRIR MATÉRIA");
+        a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+        d.appendChild(a);
+      }
+      const ask = el("button", "act", "PERGUNTAR AO JARVIS");
+      ask.addEventListener("click", () => enviar(`Explique esta notícia e os possíveis impactos, sem previsões: ${i.titulo}`));
+      d.appendChild(ask);
+      body.appendChild(d);
+    }
+
+    function abrirLugar(nome) {
+      const n = mundo.nos.find(x => x.nome === nome);
+      if (!n) return;
+      irPara(n.lat, n.lng);
+      const primeiro = mundo.itens.find(i => n.itens.includes(i.id));
+      if (primeiro) { visible.panel = true; $("newsPanel").classList.remove("hidden"); abrirNoticia(primeiro.id); }
+    }
+
+    function aviso(texto) {
+      const t = $("toast");
+      t.textContent = "";
+      t.appendChild(el("b", "", "NOTÍCIA DE GRAVIDADE ALTA"));
+      t.appendChild(document.createTextNode(texto));
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 9000);
+    }
+
+    async function carregarMundo() {
+      try {
+        const r = await fetch("/api/mundo?horas=48&limite=60");
+        if (!r.ok) throw new Error("erro " + r.status);
+        const novo = await r.json();
+        const idsAntigos = mundo.itens.map(i => i.id);
+        const altos = primeiraCarga ? [] : MD.novosAltos(idsAntigos, novo.itens);
+        mundo = novo;
+        grafo = MD.paraGlobo(mundo);
+        updateLayers();
+        if (!detalheId) listaDeNoticias();
+        const hora = novo.atualizadoEm ? new Date(novo.atualizadoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—";
+        const ok = (novo.fontes || []).filter(f => f.ok).length;
+        $("npStatus").textContent = `ATUALIZADO ÀS ${hora} · ${novo.itens.length} NOTÍCIAS · ${ok}/${(novo.fontes || []).length} FONTES`;
+        if (altos.length) {
+          aviso(altos[0].titulo);
+          if (visible.alertVoice) falar(`Atenção, senhor. Notícia de gravidade alta: ${altos[0].titulo}`);
+        }
+        primeiraCarga = false;
+      } catch (e) {
+        $("npStatus").textContent = "SEM CONEXÃO COM O JARVIS · O GLOBO CONTINUA FUNCIONANDO";
+      }
+    }
+
+    globe.onPointClick(d => { if (d && d.kind === "noticia") abrirLugar(d.nome); });
+
+    // ───────────────────────── menu (igual ao original, com mais camadas) ─────────────────────────
+    document.getElementById("menuButton").addEventListener("click", event => {
+      const button = event.currentTarget;
+      const panel = document.getElementById("menuPanel");
+      const open = panel.classList.toggle("open");
+
+      button.setAttribute("aria-expanded", String(open));
+      panel.setAttribute("aria-hidden", String(!open));
+    });
+
+    document.querySelectorAll(".menu-option[data-layer]").forEach(button => {
+      button.addEventListener("click", () => {
+        const layer = button.dataset.layer;
+        visible[layer] = !visible[layer];
+        button.setAttribute("aria-pressed", String(visible[layer]));
+        if (layer === "panel") $("newsPanel").classList.toggle("hidden", !visible.panel);
+        if (layer === "wake") alternarEscuta();
+        if (layer === "voice" && !visible.voice) pararFala();
+        updateLayers();
+      });
+    });
+
+    $("onlyHigh").addEventListener("click", () => {
+      apenasAlta = !apenasAlta;
+      $("onlyHigh").setAttribute("aria-pressed", String(apenasAlta));
+      listaDeNoticias();
+    });
+
+    $("panicBtn").addEventListener("click", async () => {
+      pararFala();
+      try {
+        const r = await fetch("/api/panic", { method: "POST" });
+        const j = await r.json();
+        mostrarResposta("PÂNICO", j.message);
+      } catch (e) {
+        mostrarResposta("PÂNICO", "Falhou: " + e.message);
+      }
+    });
+
+    // ───────────────────────── conversa e voz ─────────────────────────
+    const sessionId = "m" + Math.random().toString(36).slice(2, 10);
+    let voiceServer = false;
+    let currentAudio = null;
+    let replyTimer = null;
+
+    function pararFala() {
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    }
+    function falando() {
+      return (currentAudio && !currentAudio.paused) || ("speechSynthesis" in window && window.speechSynthesis.speaking);
+    }
+    async function falar(texto) {
+      if (!visible.voice) return;
+      pararFala();
+      if (voiceServer) {
+        try {
+          const r = await fetch("/api/voz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: texto }) });
+          if (r.ok) {
+            const url = URL.createObjectURL(await r.blob());
+            currentAudio = new Audio(url);
+            currentAudio.onended = () => URL.revokeObjectURL(url);
+            await currentAudio.play();
+            return;
+          }
+        } catch (_) { /* cai para a voz do navegador */ }
+      }
+      if (!("speechSynthesis" in window)) return;
+      const u = new SpeechSynthesisUtterance(texto);
+      u.lang = "pt-BR";
+      const v = window.speechSynthesis.getVoices().find(x => x.lang === "pt-BR");
+      if (v) u.voice = v;
+      window.speechSynthesis.speak(u);
+    }
+
+    function mostrarResposta(pergunta, texto) {
+      const r = $("reply");
+      r.textContent = "";
+      r.appendChild(el("div", "q", pergunta));
+      r.appendChild(document.createTextNode(texto));
+      r.classList.add("show");
+      clearTimeout(replyTimer);
+      replyTimer = setTimeout(() => r.classList.remove("show"), 20000);
+    }
+
+    async function enviar(texto) {
+      texto = String(texto || "").trim();
+      if (!texto) return;
+      mostrarResposta(texto, "…");
+      try {
+        const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: texto, sessionId }) });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || "erro");
+        mostrarResposta(texto, j.reply);
+        falar(j.reply);
+        const rascunho = (j.events || []).find(e => e.tool === "rascunhar_email" && e.result && e.result.ok);
+        if (rascunho && rascunho.result.gmail.startsWith("https://mail.google.com/")) {
+          const a = el("a", "", "  → ABRIR RASCUNHO NO GMAIL");
+          a.href = rascunho.result.gmail; a.target = "_blank"; a.rel = "noopener noreferrer";
+          a.style.color = "#fff";
+          $("reply").appendChild(a);
+        }
+      } catch (e) {
+        mostrarResposta(texto, "Falha: " + e.message);
+      }
+    }
+
+    $("cmdSend").addEventListener("click", () => { enviar($("cmdInput").value); $("cmdInput").value = ""; });
+    $("cmdInput").addEventListener("keydown", e => { if (e.key === "Enter") $("cmdSend").click(); });
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const normalizar = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    let escuta = null;
+    function alternarEscuta() {
+      if (!SR) { visible.wake = false; return; }
+      if (!escuta) {
+        escuta = new SR();
+        escuta.lang = "pt-BR";
+        escuta.continuous = true;
+        escuta.onresult = e => {
+          const res = e.results[e.results.length - 1];
+          if (!res.isFinal || falando()) return; // não escuta a própria voz
+          const bruto = res[0].transcript.trim();
+          const i = normalizar(bruto).indexOf("jarvis");
+          if (i < 0) return; // sem a palavra "Jarvis" não faz nada
+          const cmd = bruto.slice(i + 6).replace(/^[\s,.:;!?-]+/, "");
+          if (cmd.length > 2) enviar(cmd);
+        };
+        escuta.onend = () => { if (visible.wake) { try { escuta.start(); } catch (_) {} } };
+        escuta.onerror = e => { if (e.error === "not-allowed") { visible.wake = false; document.querySelector('[data-layer="wake"]').setAttribute("aria-pressed", "false"); } };
+      }
+      if (visible.wake) { try { escuta.start(); } catch (_) {} } else escuta.stop();
+    }
+    if (SR) {
+      const uma = new SR();
+      uma.lang = "pt-BR";
+      uma.onresult = e => enviar(e.results[0][0].transcript);
+      uma.onerror = e => mostrarResposta("Microfone", "Erro: " + e.error);
+      $("cmdMic").addEventListener("click", () => { pararFala(); try { uma.start(); } catch (_) {} });
+    } else {
+      $("cmdMic").disabled = true;
+      document.querySelector('[data-layer="wake"]').disabled = true;
+    }
+
+    window.addEventListener("resize", () => {
+      globe.width(window.innerWidth).height(window.innerHeight);
+    });
+
+    updateLayers();
+    fetch("/api/health").then(r => r.json()).then(h => { voiceServer = h.voz === "elevenlabs"; }).catch(() => {});
+    carregarMundo();
+    setInterval(carregarMundo, 60000);
+  </script>
+</body>
+</html>

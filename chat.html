@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS</title>
+<style>
+  :root { --bg:#0b1220; --card:#121c30; --line:#223152; --tx:#e6edf7; --mut:#8fa3c4; --ok:#26a69a; --bad:#f23645; --acc:#4cc2ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:16px/1.45 system-ui,Segoe UI,Roboto,sans-serif; display:flex; flex-direction:column; height:100vh; height:100dvh; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); }
+  h1 { margin:0; font-size:18px; letter-spacing:4px; color:var(--acc); }
+  #status { color:var(--mut); font-size:13px; }
+  #panic { background:var(--bad); color:#fff; border:0; border-radius:10px; padding:12px 18px; font-weight:700; cursor:pointer; }
+  #log { flex:1; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:min(720px,92%); padding:10px 14px; border-radius:14px; white-space:pre-wrap; }
+  .eu { align-self:flex-end; background:#1b3a63; }
+  .jarvis { align-self:flex-start; background:var(--card); border:1px solid var(--line); }
+  .card { align-self:flex-start; width:min(720px,92%); background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .card h3 { margin:0 0 8px; font-size:15px; }
+  .buy { color:var(--ok); } .sell { color:var(--bad); }
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:4px 16px; font-size:14px; }
+  .grid span:nth-child(odd) { color:var(--mut); }
+  .note { color:var(--mut); font-size:13px; margin-top:8px; }
+  .card a { color:var(--acc); margin-right:14px; }
+  .card img { max-width:100%; border-radius:8px; margin-top:6px; }
+  .card .txt { white-space:pre-wrap; background:#0e1729; border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-top:6px; font-size:14px; }
+  .card .news { margin-top:8px; font-size:14px; }
+  footer { border-top:1px solid var(--line); padding:12px; display:flex; flex-wrap:wrap; gap:8px; }
+  #text { flex:1 1 220px; background:var(--card); color:var(--tx); border:1px solid var(--line); border-radius:10px; padding:12px; font-size:16px; }
+  button.s { background:var(--card); color:var(--tx); border:1px solid var(--line); border-radius:10px; padding:12px 14px; cursor:pointer; }
+  button.s.on { border-color:var(--ok); color:var(--ok); }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>JARVIS</h1><div id="status">conectando…</div><a href="/" style="color:#8fa3c4;font-size:13px">← voltar ao mundo</a></div>
+  <button id="panic" title="Desliga tudo e para a voz">PÂNICO</button>
+</header>
+<div id="log"></div>
+<footer>
+  <input id="text" placeholder="Fale ou digite: o que acha do BTC no 15 minutos?" autocomplete="off">
+  <button class="s" id="send">Enviar</button>
+  <button class="s" id="mic">🎤 Falar</button>
+  <button class="s" id="wake">Escuta "Jarvis": desligada</button>
+  <button class="s on" id="voice">Voz: ligada</button>
+</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const log = $('log');
+const sessionId = 's' + Math.random().toString(36).slice(2, 10);
+let voiceOn = true;
+let wakeOn = false;
+
+function add(who, text) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + who;
+  d.textContent = text; // textContent: nunca interpreta HTML
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+
+function row(grid, k, v) {
+  const a = document.createElement('span'); a.textContent = k;
+  const b = document.createElement('span'); b.textContent = v;
+  grid.append(a, b);
+}
+
+function card(r) {
+  const c = document.createElement('div');
+  c.className = 'card';
+  const h = document.createElement('h3');
+  const buy = r.lado === 'COMPRA';
+  h.className = buy ? 'buy' : 'sell';
+  h.textContent = `${buy ? '🟢 COMPRA' : '🔴 VENDA'} ${r.ativo} · ${r.tempo_grafico} · confiança ${r.confianca}%` + (r.confirmado ? ' ✔ entrada confirmada' : ' · sem entrada ainda');
+  c.appendChild(h);
+  const g = document.createElement('div');
+  g.className = 'grid';
+  row(g, 'Entrada', r.entrada); row(g, 'Stop loss', r.stop);
+  row(g, 'Alvo 1', r.alvo1); row(g, 'Alvo 2', r.alvo2);
+  row(g, 'Pontuação', `${r.pontuacao}/10 (mín ${r.pontuacaoMinima})`); row(g, 'Estrutura', r.estrutura);
+  c.appendChild(g);
+  const m = document.createElement('div');
+  m.className = 'note';
+  m.textContent = 'Motivo: ' + r.motivo;
+  c.appendChild(m);
+  if (!r.confirmado && r.oQueFalta.length) {
+    const f = document.createElement('div');
+    f.className = 'note';
+    f.textContent = 'Falta: ' + r.oQueFalta.join('; ');
+    c.appendChild(f);
+  }
+  const n = document.createElement('div');
+  n.className = 'note';
+  n.textContent = `Dados até ${new Date(r.dados_ate).toLocaleString('pt-BR')}. A confiança é a nota do motor, não a chance de ganhar.`;
+  c.appendChild(n);
+  log.appendChild(c);
+  log.scrollTop = log.scrollHeight;
+}
+
+let voiceServer = false;
+let currentAudio = null;
+function stopSpeaking() {
+  if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+function isSpeaking() {
+  return (currentAudio && !currentAudio.paused) || ('speechSynthesis' in window && window.speechSynthesis.speaking);
+}
+async function speak(text) {
+  if (!voiceOn) return;
+  stopSpeaking();
+  if (voiceServer) {
+    try {
+      const r = await fetch('/api/voz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      if (r.ok) {
+        const url = URL.createObjectURL(await r.blob());
+        currentAudio = new Audio(url);
+        currentAudio.onended = () => URL.revokeObjectURL(url);
+        await currentAudio.play();
+        return;
+      }
+    } catch (_) { /* cai para a voz do navegador */ }
+  }
+  if (!('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'pt-BR';
+  const v = window.speechSynthesis.getVoices().find((x) => x.lang === 'pt-BR');
+  if (v) u.voice = v;
+  window.speechSynthesis.speak(u);
+}
+
+// ───────── cartões das habilidades ─────────
+function box(title) {
+  const c = document.createElement('div');
+  c.className = 'card';
+  const h = document.createElement('h3');
+  h.textContent = title;
+  c.appendChild(h);
+  log.appendChild(c);
+  log.scrollTop = log.scrollHeight;
+  return c;
+}
+function note(c, text) { const n = document.createElement('div'); n.className = 'note'; n.textContent = text; c.appendChild(n); }
+function link(c, label, href) {
+  const a = document.createElement('a');
+  a.textContent = label;
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  c.appendChild(a);
+}
+function renderEvent(e) {
+  const r = e.result;
+  if (!r || !r.ok) return;
+  if (e.tool === 'analisar_ativo') return card(r);
+  if (e.tool === 'rascunhar_email') {
+    const c = box('✉️ Rascunho de e-mail (não enviado)');
+    note(c, `Para: ${r.para.join(', ') || '(em branco)'}   ·   Assunto: ${r.assunto}`);
+    const t = document.createElement('div'); t.className = 'txt'; t.textContent = r.corpo; c.appendChild(t);
+    if (r.gmail.startsWith('https://mail.google.com/')) link(c, 'Abrir rascunho no Gmail', r.gmail);
+    if (r.mailto.startsWith('mailto:')) link(c, 'Abrir no app de e-mail', r.mailto);
+    note(c, r.message);
+  } else if (e.tool === 'criar_arquivo') {
+    const c = box('📄 Arquivo criado');
+    if (r.url.startsWith('/arquivos/')) link(c, `Baixar ${r.arquivo}`, r.url);
+    note(c, r.message);
+  } else if (e.tool === 'desenhar_no_paint') {
+    const c = box('🎨 Desenho criado');
+    if (r.url.startsWith('/arquivos/')) { const i = document.createElement('img'); i.src = r.url; i.alt = r.arquivo; c.appendChild(i); link(c, `Baixar ${r.arquivo}`, r.url); }
+    note(c, r.message);
+  } else if (e.tool === 'noticias') {
+    const c = box('📰 Manchetes' + (r.assunto ? ` sobre ${r.assunto}` : ''));
+    for (const i of r.itens.slice(0, 8)) {
+      const d = document.createElement('div'); d.className = 'news';
+      d.append(document.createTextNode(`${i.titulo} (${i.fonte.replace(/\s*\(.*\)/, '')}) `));
+      if (/^https?:\/\//i.test(i.link)) link(d, 'ler', i.link);
+      c.appendChild(d);
+    }
+    if (!r.itens.length) note(c, 'Nenhuma manchete encontrada agora.');
+    note(c, 'Fonte: manchetes e resumos de feeds públicos. Podem estar atrasados.');
+  }
+}
+
+async function send(text) {
+  text = text.trim();
+  if (!text) return;
+  add('eu', text);
+  try {
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, sessionId }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'erro');
+    for (const e of j.events || []) renderEvent(e);
+    add('jarvis', j.reply);
+    speak(j.reply);
+  } catch (e) {
+    add('jarvis', 'Falha: ' + e.message);
+  }
+}
+
+$('send').onclick = () => { send($('text').value); $('text').value = ''; };
+$('text').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('send').click(); });
+
+$('panic').onclick = async () => {
+  stopSpeaking();
+  try {
+    const r = await fetch('/api/panic', { method: 'POST' });
+    const j = await r.json();
+    add('jarvis', 'PÂNICO: ' + j.message);
+  } catch (e) {
+    add('jarvis', 'Pânico falhou: ' + e.message);
+  }
+};
+
+$('voice').onclick = () => {
+  voiceOn = !voiceOn;
+  if (!voiceOn) stopSpeaking();
+  $('voice').textContent = 'Voz: ' + (voiceOn ? 'ligada' : 'desligada');
+  $('voice').classList.toggle('on', voiceOn);
+};
+
+// ───────── reconhecimento de voz (Chrome/Edge) ─────────
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function normalize(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+
+if (!SR) {
+  $('mic').disabled = true;
+  $('wake').disabled = true;
+  add('jarvis', 'Este navegador não tem reconhecimento de voz. Use o Chrome ou o Edge, ou digite.');
+} else {
+  const once = new SR();
+  once.lang = 'pt-BR';
+  once.onresult = (e) => send(e.results[0][0].transcript);
+  once.onerror = (e) => add('jarvis', 'Microfone: ' + e.error);
+  $('mic').onclick = () => { stopSpeaking(); try { once.start(); } catch (_) {} };
+
+  const wake = new SR();
+  wake.lang = 'pt-BR';
+  wake.continuous = true;
+  wake.onresult = (e) => {
+    const res = e.results[e.results.length - 1];
+    if (!res.isFinal || isSpeaking()) return; // não escuta a própria voz
+    const raw = res[0].transcript.trim();
+    const i = normalize(raw).indexOf('jarvis');
+    if (i < 0) return; // sem a palavra "Jarvis" não faz nada
+    const cmd = raw.slice(i + 6).replace(/^[\s,.:;!?-]+/, '');
+    if (cmd.length > 2) send(cmd);
+  };
+  wake.onend = () => { if (wakeOn) { try { wake.start(); } catch (_) {} } };
+  wake.onerror = (e) => { if (e.error === 'not-allowed') { wakeOn = false; $('wake').textContent = 'Escuta "Jarvis": sem permissão'; } };
+  $('wake').onclick = () => {
+    wakeOn = !wakeOn;
+    $('wake').textContent = 'Escuta "Jarvis": ' + (wakeOn ? 'ligada' : 'desligada');
+    $('wake').classList.toggle('on', wakeOn);
+    if (wakeOn) { try { wake.start(); } catch (_) {} } else wake.stop();
+  };
+}
+
+fetch('/api/health').then((r) => r.json()).then((h) => {
+  voiceServer = h.voz === 'elevenlabs';
+  $('status').textContent = `IA: ${h.ia} · Casa: ${h.casa} · Mercado: ${h.mercado} · Voz: ${h.voz}`;
+  add('jarvis', 'Pois não, senhor. Pergunte, por exemplo: o que acha do BTC no 15 minutos?');
+}).catch(() => { $('status').textContent = 'servidor fora do ar'; });
+</script>
+</body>
+</html>

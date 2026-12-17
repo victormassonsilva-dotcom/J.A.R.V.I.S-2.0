@@ -1,0 +1,35 @@
+{
+  "_aviso": "Só o que estiver nesta lista pode ser controlado. Porta, fechadura, impressora 3D, solda e qualquer equipamento de calor NUNCA devem entrar aqui.",
+  "devices": [
+    {
+      "id": "luz_escritorio",
+      "nome": "luz do escritório",
+      "apelidos": [
+        "luz do escritorio",
+        "luz do escritório",
+        "escritorio",
+        "escritório"
+      ],
+      "desligar_no_panico": true
+    },
+    {
+      "id": "luz_oficina",
+      "nome": "luz da oficina",
+      "apelidos": [
+        "luz da oficina",
+        "oficina"
+      ],
+      "desligar_no_panico": true
+    },
+    {
+      "id": "luz_jogos",
+      "nome": "luz do quarto de jogos",
+      "apelidos": [
+        "luz do quarto de jogos",
+        "quarto de jogos",
+        "jogos"
+      ],
+      "desligar_no_panico": true
+    }
+  ]
+}
