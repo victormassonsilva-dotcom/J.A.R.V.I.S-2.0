@@ -18,9 +18,9 @@ function safeName(nome) {
   return b.slice(0, 80);
 }
 
-// Planilhas interpretam "=...", "@..." e "+/-letra" como fórmula. Neutraliza no começo de cada campo.
+// Planilhas interpretam "=...", "@...", "+/-letra" e "\t/\r" como fórmula (inclusive entre aspas).
 function neutralizeCsv(text) {
-  return text.replace(/(^|[,;\n])([=@]|[+-](?![\d.]))/g, "$1'$2");
+  return String(text || '').replace(/(^|[,;\r\n])("?)([=@\t\r]|[+-](?![\d.]))/g, "$1$2'$3");
 }
 
 function uniquePath(base, ext, make) {
@@ -73,10 +73,13 @@ function salvarPng(nome, buffer) {
 // Leitura para download/visualização: só pelo nome simples, sem pastas, só extensões permitidas.
 function leitura(nome) {
   const n = String(nome || '');
-  if (n !== path.basename(n) || n.startsWith('.')) return null;
+  if (!n || n !== path.basename(n) || n.startsWith('.') || n.includes('/') || n.includes('\\')) return null;
   const ext = path.extname(n).toLowerCase();
   if (!READ_EXT.includes(ext)) return null;
-  const p = path.join(dir(), n);
+  const baseDir = path.resolve(dir());
+  const p = path.resolve(baseDir, n);
+  const rel = path.relative(baseDir, p);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
   if (!fs.existsSync(p) || !fs.statSync(p).isFile()) return null;
   return { caminho: p, ext };
 }

@@ -25,7 +25,8 @@ Assistente de voz para trade e escritório. Você pergunta *"Jarvis, o que acha 
 | `src/geo.js` | Descobre onde cada notícia acontece (95 países, cidades e regiões, em português e inglês). |
 | `src/impact.js` | Classifica o tema e a gravidade e descreve **possíveis** impactos, sempre como hipótese. |
 | `src/monitor.js` | Monitor do mundo: lê as fontes de tempos em tempos e monta os nós e as conexões do globo. |
-| `public/index.html` | **O globo do mundo** (a sua interface "O olho que tudo vê") ligado ao Jarvis. |
+| `src/vision.js` | Analisa prints de gráfico (ex.: TradingView) via visão da Groq e estima viés de **alta**, **queda** ou **lateral** com nota de convicção. |
+| `public/index.html` | **O globo do mundo** (a sua interface "O olho que tudo vê") ligado ao Jarvis, incluindo o painel de análise de print do TradingView (`GRÁFICO`). |
 | `public/chat.html` | A tela de conversa completa, com os cartões de análise, e-mail, arquivos e desenhos. |
 | `test/` | 132 testes automáticos (rodam sozinhos no GitHub). |
 

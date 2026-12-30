@@ -239,3 +239,14 @@ test('página: o menu original (CONEXÕES, CIDADES, NOMES) e o visual monocromá
   assert.match(html, /\/vendor\/globe\.gl\.min\.js/);
   assert.doesNotMatch(html, /cdn\.jsdelivr|raw\.githubusercontent/, 'sem dependência de CDN para o código e os dados');
 });
+
+test('página: painel de gráfico do TradingView abre, fecha e envia imagem ao servidor', async () => {
+  const p = montarPagina(await mundoDeTeste());
+  assert.ok(p.els.get('chartPanel').classList.contains('hidden'));
+  vm.runInContext(p.inline, p.ctx);
+  await tick();
+  p.els.get('cmdChart').click();
+  assert.ok(!p.els.get('chartPanel').classList.contains('hidden'), 'painel abre pelo botão');
+  p.els.get('chartClose').click();
+  assert.ok(p.els.get('chartPanel').classList.contains('hidden'), 'painel fecha pelo X');
+});

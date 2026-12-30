@@ -225,8 +225,91 @@
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
     .toast b { letter-spacing: .18em; font-size: 9px; display: block; margin-bottom: 4px; color: #aab3b6; }
 
+    /* ───── painel de análise de gráfico (TradingView) ───── */
+    .chart-panel {
+      position: fixed;
+      z-index: 4;
+      top: 25px;
+      left: 72px;
+      width: min(410px, calc(100% - 92px));
+      max-height: calc(100% - 115px);
+      display: flex;
+      flex-direction: column;
+      border: 1px solid rgba(225, 235, 238, .18);
+      background: rgba(5, 8, 10, .92);
+      backdrop-filter: blur(14px);
+      transition: opacity .2s, transform .2s;
+    }
+    .chart-panel.hidden { opacity: 0; transform: translateY(-10px); pointer-events: none; }
+    .cp-head { padding: 12px 14px; border-bottom: 1px solid rgba(225, 235, 238, .12); display: flex; justify-content: space-between; align-items: center; }
+    .cp-title { font-size: 10px; letter-spacing: .22em; color: #f2f5f6; }
+    .cp-close { background: transparent; border: 0; color: #9aa3a6; font: 14px Arial, sans-serif; cursor: pointer; padding: 2px 6px; }
+    .cp-close:hover { color: #fff; }
+    .cp-body { flex: 1; overflow-y: auto; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .cp-drop {
+      border: 1px dashed rgba(225, 235, 238, .28);
+      background: rgba(255, 255, 255, .02);
+      min-height: 140px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px;
+      text-align: center;
+      cursor: pointer;
+      color: #9aa3a6;
+      font-size: 11px;
+      letter-spacing: .06em;
+      transition: border-color .15s, background .15s;
+    }
+    .cp-drop:hover, .cp-drop.over { border-color: rgba(242, 245, 246, .75); background: rgba(255, 255, 255, .06); color: #fff; }
+    .cp-drop img { max-width: 100%; max-height: 220px; object-fit: contain; display: block; border: 1px solid rgba(225, 235, 238, .12); }
+    .cp-info { font-size: 9.5px; color: #7d8588; letter-spacing: .08em; }
+    .cp-ctx {
+      width: 100%;
+      padding: 8px 10px;
+      color: #e7ebec;
+      background: rgba(255, 255, 255, .03);
+      border: 1px solid rgba(225, 235, 238, .18);
+      font: 12px Arial, sans-serif;
+      outline: none;
+    }
+    .cp-ctx:focus { border-color: rgba(225, 235, 238, .5); }
+    .cp-actions { display: flex; gap: 6px; }
+    .cp-btn {
+      flex: 1;
+      padding: 9px 10px;
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid rgba(225, 235, 238, .25);
+      color: #f2f5f6;
+      font: 9.5px Arial, sans-serif;
+      letter-spacing: .16em;
+      cursor: pointer;
+    }
+    .cp-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .14); }
+    .cp-btn:disabled { opacity: .45; cursor: not-allowed; }
+    .cp-btn.sec { flex: 0 0 auto; color: #aab3b6; background: transparent; }
+    .cp-result { border: 1px solid rgba(225, 235, 238, .16); background: rgba(255, 255, 255, .03); padding: 12px; }
+    .cp-verdict { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .cp-dir { font-size: 16px; letter-spacing: .16em; font-weight: bold; }
+    .cp-dir.alta { color: #26a69a; }
+    .cp-dir.queda { color: #f23645; }
+    .cp-dir.neutro { color: #d5dcde; }
+    .cp-pct { font-size: 12px; letter-spacing: .12em; color: #f2f5f6; }
+    .cp-bar { height: 5px; margin: 8px 0 10px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+    .cp-bar-fill { height: 100%; background: #d5dcde; transition: width .3s ease; }
+    .cp-bar-fill.alta { background: #26a69a; }
+    .cp-bar-fill.queda { background: #f23645; }
+    .cp-meta { font-size: 10px; color: #9aa3a6; letter-spacing: .08em; margin-bottom: 6px; }
+    .cp-sum { font-size: 12.5px; line-height: 1.45; color: #e7ebec; margin: 6px 0; }
+    .cp-list { margin: 6px 0 0; padding-left: 16px; font-size: 11.5px; line-height: 1.45; color: #c8d0d2; }
+    .cp-list li { margin-bottom: 4px; }
+    .cp-err { border: 1px solid rgba(242, 54, 69, .45); background: rgba(242, 54, 69, .08); color: #ffb3ba; padding: 10px; font-size: 12px; line-height: 1.4; }
+
     @media (max-width: 760px) {
       .news-panel { top: auto; left: 10px; right: 10px; bottom: 84px; width: auto; height: 42%; }
+      .chart-panel { top: 70px; left: 10px; right: 10px; width: auto; max-height: calc(100% - 165px); }
       .reply { bottom: calc(42% + 90px); }
     }
 
@@ -278,9 +361,32 @@
       VOZ DO JARVIS <i class="indicator"></i>
     </button>
     <div class="menu-sep"></div>
+    <button class="menu-option" data-layer="chart" aria-pressed="false">
+      ANALISAR GRÁFICO <i class="indicator"></i>
+    </button>
     <a class="menu-option" href="/chat.html">CONVERSA COMPLETA</a>
     <button class="menu-option" id="panicBtn">DESLIGAR TUDO</button>
   </nav>
+
+  <section class="chart-panel hidden" id="chartPanel" aria-label="Analisar gráfico do TradingView">
+    <div class="cp-head">
+      <span class="cp-title">GRÁFICO · TRADINGVIEW</span>
+      <button class="cp-close" id="chartClose" aria-label="Fechar painel">×</button>
+    </div>
+    <div class="cp-body">
+      <div class="cp-drop" id="chartDrop" tabindex="0" role="button" aria-label="Colar, arrastar ou selecionar imagem do gráfico">
+        <span id="chartDropText">COLE AQUI (CTRL+V), ARRASTE OU CLIQUE PARA ENVIAR UM PRINT DO TRADINGVIEW</span>
+      </div>
+      <input id="chartFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+      <div class="cp-info" id="chartInfo">PNG, JPEG ou WEBP · até 4 MB (imagens maiores são reduzidas automaticamente)</div>
+      <input class="cp-ctx" id="chartCtx" maxlength="300" placeholder="Contexto opcional (ex.: BTC 15m, foco em scalp)" autocomplete="off">
+      <div class="cp-actions">
+        <button class="cp-btn" id="chartAnalyze" disabled>ANALISAR ALTA / QUEDA</button>
+        <button class="cp-btn sec" id="chartClear" type="button">LIMPAR</button>
+      </div>
+      <div id="chartResult" aria-live="polite"></div>
+    </div>
+  </section>
 
   <aside class="news-panel" id="newsPanel" aria-label="Notícias do mundo">
     <div class="np-head">
@@ -295,6 +401,7 @@
 
   <div class="cmd">
     <input id="cmdInput" placeholder="Pergunte ao Jarvis: o que está acontecendo no mundo?" autocomplete="off">
+    <button id="cmdChart" title="Colar print do TradingView">GRÁFICO</button>
     <button id="cmdMic" title="Falar">VOZ</button>
     <button id="cmdSend">ENVIAR</button>
   </div>
@@ -398,7 +505,6 @@
     globe
       .globeImageUrl("/vendor/earth-day.jpg")
       .backgroundColor("rgba(0,0,0,0)")
-      .backgroundColor("#020304")
       .showAtmosphere(true)
       .atmosphereColor("#cbd3d6")
       .atmosphereAltitude(.13)
@@ -440,7 +546,7 @@
       .labelSize(.38)
       .labelAltitude(.018)
       .labelColor(() => "rgba(255,255,255,.88)")
-      .labelDotRadius(.1)
+      .labelDotRadius(.1);
       fetch("/vendor/land.geojson")
   .then(response => {
     if (!response.ok) throw new Error("Não foi possível carregar os contornos.");
@@ -478,6 +584,7 @@ controls.enableZoom = true;
       news: true,
       impacts: true,
       panel: true,
+      chart: false,
       wake: false,
       alertVoice: false,
       voice: true
@@ -540,10 +647,12 @@ controls.enableZoom = true;
       }
     }
 
+    let rotateTimer = null;
     function irPara(lat, lng) {
       controls.autoRotate = false;
       globe.pointOfView({ lat, lng, altitude: 1.5 }, 1200);
-      setTimeout(() => { controls.autoRotate = true; }, 25000);
+      clearTimeout(rotateTimer);
+      rotateTimer = setTimeout(() => { controls.autoRotate = true; }, 25000);
     }
 
     function abrirNoticia(id) {
@@ -653,6 +762,7 @@ controls.enableZoom = true;
         visible[layer] = !visible[layer];
         button.setAttribute("aria-pressed", String(visible[layer]));
         if (layer === "panel") $("newsPanel").classList.toggle("hidden", !visible.panel);
+        if (layer === "chart") setChartOpen(visible.chart);
         if (layer === "wake") alternarEscuta();
         if (layer === "voice" && !visible.voice) pararFala();
         updateLayers();
@@ -676,14 +786,197 @@ controls.enableZoom = true;
       }
     });
 
+    // ───────────────────────── análise visual de gráfico (TradingView) ─────────────────────────
+    let chartDataUrl = "";
+    let chartBusy = false;
+
+    function setChartOpen(open) {
+      visible.chart = !!open;
+      $("chartPanel").classList.toggle("hidden", !visible.chart);
+      const btn = document.querySelector('[data-layer="chart"]');
+      if (btn) btn.setAttribute("aria-pressed", String(visible.chart));
+    }
+
+    function formatBytes(n) {
+      if (n < 1024) return `${n} B`;
+      if (n < 1048576) return `${Math.round(n / 1024)} KB`;
+      return `${(n / 1048576).toFixed(2)} MB`;
+    }
+
+    function setChartPreview(dataUrl, label) {
+      chartDataUrl = dataUrl;
+      const drop = $("chartDrop");
+      drop.textContent = "";
+      const img = el("img");
+      img.src = dataUrl;
+      img.alt = "Prévia do gráfico";
+      drop.appendChild(img);
+      $("chartInfo").textContent = `${label} · pronto para analisar`;
+      $("chartAnalyze").disabled = chartBusy;
+      $("chartResult").textContent = "";
+    }
+
+    function clearChart() {
+      chartDataUrl = "";
+      const drop = $("chartDrop");
+      drop.textContent = "";
+      drop.appendChild(el("span", "", "COLE AQUI (CTRL+V), ARRASTE OU CLIQUE PARA ENVIAR UM PRINT DO TRADINGVIEW"));
+      $("chartFile").value = "";
+      $("chartInfo").textContent = "PNG, JPEG ou WEBP · até 4 MB (imagens maiores são reduzidas automaticamente)";
+      $("chartAnalyze").disabled = true;
+      $("chartResult").textContent = "";
+    }
+
+    function compressToJpeg(dataUrl, mime) {
+      return new Promise(resolve => {
+        if (typeof Image === "undefined") return resolve(dataUrl);
+        const im = new Image();
+        im.onload = () => {
+          const maxSide = 1600;
+          const scale = Math.min(1, maxSide / Math.max(im.width, im.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(im.width * scale));
+          canvas.height = Math.max(1, Math.round(im.height * scale));
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return resolve(dataUrl);
+          ctx.drawImage(im, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", 0.86));
+        };
+        im.onerror = () => resolve(dataUrl);
+        im.src = dataUrl;
+      });
+    }
+
+    function loadChartFile(file) {
+      if (!file) return;
+      const okTypes = ["image/png", "image/jpeg", "image/webp"];
+      if (!okTypes.includes(file.type)) {
+        $("chartResult").textContent = "";
+        $("chartResult").appendChild(el("div", "cp-err", "Use uma imagem PNG, JPEG ou WEBP."));
+        return;
+      }
+      if (typeof FileReader === "undefined") return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        let dataUrl = String(reader.result || "");
+        let label = `${file.name || "imagem colada"} (${formatBytes(file.size)})`;
+        if (file.size > 3_500_000) {
+          dataUrl = await compressToJpeg(dataUrl, file.type);
+          label = `${file.name || "imagem colada"} (otimizada para envio)`;
+        }
+        setChartPreview(dataUrl, label);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderChartResult(r) {
+      const box = $("chartResult");
+      box.textContent = "";
+      if (!r || !r.ok) {
+        box.appendChild(el("div", "cp-err", (r && r.erro) || "Não foi possível analisar a imagem."));
+        return;
+      }
+      const card = el("div", "cp-result");
+      const cls = r.direcao === "ALTA" ? "alta" : r.direcao === "QUEDA" ? "queda" : "neutro";
+      const icon = r.direcao === "ALTA" ? "▲" : r.direcao === "QUEDA" ? "▼" : r.direcao === "LATERAL" ? "◆" : "?";
+      const verdict = el("div", "cp-verdict");
+      verdict.appendChild(el("span", `cp-dir ${cls}`, `${icon} ${r.direcao}`));
+      verdict.appendChild(el("span", "cp-pct", `CERTEZA: ${r.certeza}%`));
+      card.appendChild(verdict);
+
+      const bar = el("div", "cp-bar");
+      const fill = el("div", `cp-bar-fill ${cls}`);
+      fill.style.width = `${Math.max(0, Math.min(100, Number(r.certeza) || 0))}%`;
+      bar.appendChild(fill);
+      card.appendChild(bar);
+
+      const metaParts = [r.ativo, r.tempo_grafico, r.padrao].filter(Boolean);
+      if (metaParts.length) card.appendChild(el("div", "cp-meta", metaParts.join(" · ").toUpperCase()));
+      if (r.resumo) card.appendChild(el("div", "cp-sum", r.resumo));
+      if (Array.isArray(r.motivos) && r.motivos.length) {
+        const ul = el("ul", "cp-list");
+        r.motivos.forEach(m => ul.appendChild(el("li", "", m)));
+        card.appendChild(ul);
+      }
+      if (r.suporte_resistencia) card.appendChild(el("div", "cp-meta", `ZONAS: ${r.suporte_resistencia}`));
+      if (r.invalidacao) card.appendChild(el("div", "cp-meta", `INVALIDAÇÃO: ${r.invalidacao}`));
+      card.appendChild(el("div", "note", r.aviso || "Estimativa visual baseada na imagem, não é probabilidade real de ganho nem recomendação financeira."));
+      box.appendChild(card);
+    }
+
+    async function analisarGrafico() {
+      if (!chartDataUrl || chartBusy) return;
+      chartBusy = true;
+      $("chartAnalyze").disabled = true;
+      $("chartAnalyze").textContent = "ANALISANDO…";
+      $("chartResult").textContent = "";
+      try {
+        const r = await fetch("/api/analisar-imagem", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: chartDataUrl, contexto: $("chartCtx").value.trim() })
+        });
+        const j = await r.json();
+        renderChartResult(j);
+        if (j.ok && j.fala_pronta) falar(j.fala_pronta);
+      } catch (e) {
+        renderChartResult({ ok: false, erro: "Falha ao conectar com o servidor: " + e.message });
+      } finally {
+        chartBusy = false;
+        $("chartAnalyze").disabled = !chartDataUrl;
+        $("chartAnalyze").textContent = "ANALISAR ALTA / QUEDA";
+      }
+    }
+
+    $("cmdChart").addEventListener("click", () => setChartOpen(!visible.chart));
+    $("chartClose").addEventListener("click", () => setChartOpen(false));
+    $("chartClear").addEventListener("click", clearChart);
+    $("chartAnalyze").addEventListener("click", analisarGrafico);
+    $("chartDrop").addEventListener("click", () => { if ($("chartFile").click) $("chartFile").click(); });
+    $("chartDrop").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && $("chartFile").click) $("chartFile").click(); });
+    $("chartFile").addEventListener("change", e => {
+      const f = e.target && e.target.files && e.target.files[0];
+      loadChartFile(f);
+    });
+    $("chartDrop").addEventListener("dragover", e => { e.preventDefault(); $("chartDrop").classList.add("over"); });
+    $("chartDrop").addEventListener("dragleave", () => $("chartDrop").classList.remove("over"));
+    $("chartDrop").addEventListener("drop", e => {
+      e.preventDefault();
+      $("chartDrop").classList.remove("over");
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      loadChartFile(f);
+    });
+    window.addEventListener("paste", e => {
+      if (!visible.chart) return;
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.startsWith("image/")) {
+          e.preventDefault();
+          loadChartFile(items[i].getAsFile());
+          break;
+        }
+      }
+    });
+
     // ───────────────────────── conversa e voz ─────────────────────────
     const sessionId = "m" + Math.random().toString(36).slice(2, 10);
     let voiceServer = false;
     let currentAudio = null;
+    let currentAudioUrl = null;
+    let speechSeq = 0;
     let replyTimer = null;
 
     function pararFala() {
-      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      speechSeq++;
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
+      if (currentAudioUrl) {
+        URL.revokeObjectURL(currentAudioUrl);
+        currentAudioUrl = null;
+      }
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     }
     function falando() {
@@ -692,19 +985,27 @@ controls.enableZoom = true;
     async function falar(texto) {
       if (!visible.voice) return;
       pararFala();
+      const seq = speechSeq;
       if (voiceServer) {
         try {
           const r = await fetch("/api/voz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: texto }) });
+          if (seq !== speechSeq) return;
           if (r.ok) {
             const url = URL.createObjectURL(await r.blob());
+            if (seq !== speechSeq) { URL.revokeObjectURL(url); return; }
+            currentAudioUrl = url;
             currentAudio = new Audio(url);
-            currentAudio.onended = () => URL.revokeObjectURL(url);
+            const cleanup = () => {
+              if (currentAudioUrl === url) { URL.revokeObjectURL(url); currentAudioUrl = null; }
+            };
+            currentAudio.onended = cleanup;
+            currentAudio.onerror = cleanup;
             await currentAudio.play();
             return;
           }
         } catch (_) { /* cai para a voz do navegador */ }
       }
-      if (!("speechSynthesis" in window)) return;
+      if (seq !== speechSeq || !("speechSynthesis" in window)) return;
       const u = new SpeechSynthesisUtterance(texto);
       u.lang = "pt-BR";
       const v = window.speechSynthesis.getVoices().find(x => x.lang === "pt-BR");
@@ -786,6 +1087,9 @@ controls.enableZoom = true;
     });
 
     updateLayers();
+    if (typeof URLSearchParams !== "undefined" && typeof location !== "undefined" && new URLSearchParams(location.search).get("grafico") === "1") {
+      setChartOpen(true);
+    }
     fetch("/api/health").then(r => r.json()).then(h => { voiceServer = h.voz === "elevenlabs"; }).catch(() => {});
     carregarMundo();
     setInterval(carregarMundo, 60000);

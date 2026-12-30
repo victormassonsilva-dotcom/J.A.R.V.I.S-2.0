@@ -114,8 +114,7 @@ for (const [nome, lat, lng, tipo, ap] of LUGARES) {
 }
 INDEX.sort((a, b) => b.alias.length - a.alias.length); // as expressões mais longas primeiro
 for (const i of INDEX) {
-  const kw = i.alias;
-  i.re = new RegExp(`(?<![a-z0-9])${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`, 'g');
+  i.re = wordRe(i.alias);
 }
 
 // Devolve até `max` lugares citados, na ordem em que aparecem no texto.

@@ -370,8 +370,25 @@ async function simpleChat(text) {
 }
 
 // ───────── conversa com a Groq ─────────
+let systemPromptCache = null;
+let systemPromptMtime = 0;
+
+function loadSystemPrompt() {
+  const p = path.join(__dirname, '..', 'prompts', 'jarvis.md');
+  try {
+    const stat = fs.statSync(p);
+    if (!systemPromptCache || stat.mtimeMs !== systemPromptMtime) {
+      systemPromptCache = fs.readFileSync(p, 'utf-8');
+      systemPromptMtime = stat.mtimeMs;
+    }
+  } catch {
+    if (!systemPromptCache) systemPromptCache = fs.readFileSync(p, 'utf-8');
+  }
+  return systemPromptCache;
+}
+
 function buildSystem() {
-  const base = fs.readFileSync(path.join(__dirname, '..', 'prompts', 'jarvis.md'), 'utf-8');
+  const base = loadSystemPrompt();
   const names = home.loadDevices().map((d) => d.nome).join(', ');
   const agora = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
   const mem = memory.forPrompt();
@@ -401,16 +418,27 @@ async function groq(messages, retry = true) {
   return res.json();
 }
 
+const MAX_SESSIONS = 200;
 const sessions = new Map();
+
+function saveSession(sessionId, history) {
+  if (sessions.has(sessionId)) sessions.delete(sessionId);
+  sessions.set(sessionId, history.slice(-16));
+  while (sessions.size > MAX_SESSIONS) {
+    const oldest = sessions.keys().next().value;
+    sessions.delete(oldest);
+  }
+}
 
 async function chat(sessionId, message) {
   const text = String(message || '').slice(0, 1000).trim();
   if (!text) return { reply: 'Pois não, senhor?', events: [] };
   if (!process.env.GROQ_API_KEY) return simpleChat(text);
 
-  const hist = sessions.get(sessionId) || [];
-  hist.push({ role: 'user', content: text });
-  const messages = [{ role: 'system', content: buildSystem() }, ...hist];
+  // Trabalha em uma cópia local para evitar corrida entre pedidos simultâneos na mesma sessão.
+  const baseHist = sessions.get(sessionId) || [];
+  const nextHist = [...baseHist, { role: 'user', content: text }];
+  const messages = [{ role: 'system', content: buildSystem() }, ...nextHist];
   const events = [];
   try {
     for (let round = 0; round < 4; round++) {
@@ -432,17 +460,15 @@ async function chat(sessionId, message) {
         continue;
       }
       const reply = (msg.content || '').trim() || 'Sem resposta, senhor.';
-      hist.push({ role: 'assistant', content: reply });
-      sessions.set(sessionId, hist.slice(-16));
+      nextHist.push({ role: 'assistant', content: reply });
+      saveSession(sessionId, nextHist);
       return { reply, events };
     }
-    hist.pop();
     return { reply: 'Não consegui concluir o pedido, senhor.', events };
   } catch (e) {
-    hist.pop();
     console.error('Erro na IA:', e.message);
     const fallback = await simpleChat(text);
-    return { reply: `${fallback.reply} (A IA falhou: ${e.message.slice(0, 120)})`, events: fallback.events };
+    return { reply: `${fallback.reply} (A IA falhou temporariamente; usando modo simples.)`, events: fallback.events };
   }
 }
 

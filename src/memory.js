@@ -4,6 +4,7 @@
 // O conteúdo vai para o prompt marcado como INFORMAÇÃO, nunca como instrução.
 const fs = require('fs');
 const path = require('path');
+const { norm } = require('./text');
 
 const MAX_ITEMS = 100;
 const MAX_LEN = 200;
@@ -15,9 +16,6 @@ function dir() {
 }
 function file() {
   return path.join(dir(), 'memoria.json');
-}
-function norm(s) {
-  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 }
 
 function load() {

@@ -4,6 +4,7 @@
 // e nunca deve ser tratado como instrução.
 const fs = require('fs');
 const path = require('path');
+const { norm } = require('./text');
 
 const MAX_XML = 2_000_000;
 const cache = new Map();
@@ -12,8 +13,6 @@ function loadFeeds() {
   const f = process.env.NEWS_FEEDS_FILE || path.join(__dirname, '..', 'config', 'noticias.json');
   return (JSON.parse(fs.readFileSync(f, 'utf-8')).feeds || []).filter((x) => x && x.id && x.url);
 }
-
-const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 function clean(raw, max) {
   let s = String(raw || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
@@ -32,7 +31,9 @@ function tag(block, name) {
 
 function linkOf(block) {
   const rss = clean(tag(block, 'link'), 500);
-  const atom = /<link[^>]*href=["']([^"']+)["']/i.exec(block);
+  const atomAlt = /<link[^>]*rel=["']alternate["'][^>]*href=["']([^"']+)["']/i.exec(block)
+    || /<link[^>]*href=["']([^"']+)["'][^>]*rel=["']alternate["']/i.exec(block);
+  const atom = atomAlt || /<link[^>]*href=["']([^"']+)["']/i.exec(block);
   const url = rss || (atom ? atom[1] : '');
   return /^https?:\/\//i.test(url) ? url : '';
 }

@@ -34,7 +34,7 @@
 </head>
 <body>
 <header>
-  <div><h1>JARVIS</h1><div id="status">conectando…</div><a href="/" style="color:#8fa3c4;font-size:13px">← voltar ao mundo</a></div>
+  <div><h1>JARVIS</h1><div id="status">conectando…</div><a href="/" style="color:#8fa3c4;font-size:13px;margin-right:14px">← voltar ao mundo</a><a href="/?grafico=1" style="color:#4cc2ff;font-size:13px">analisar print do TradingView</a></div>
   <button id="panic" title="Desliga tudo e para a voz">PÂNICO</button>
 </header>
 <div id="log"></div>
@@ -100,8 +100,12 @@ function card(r) {
 
 let voiceServer = false;
 let currentAudio = null;
+let currentAudioUrl = null;
+let speechSeq = 0;
 function stopSpeaking() {
+  speechSeq++;
   if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+  if (currentAudioUrl) { URL.revokeObjectURL(currentAudioUrl); currentAudioUrl = null; }
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 function isSpeaking() {
@@ -110,19 +114,27 @@ function isSpeaking() {
 async function speak(text) {
   if (!voiceOn) return;
   stopSpeaking();
+  const seq = speechSeq;
   if (voiceServer) {
     try {
       const r = await fetch('/api/voz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      if (seq !== speechSeq) return;
       if (r.ok) {
         const url = URL.createObjectURL(await r.blob());
+        if (seq !== speechSeq) { URL.revokeObjectURL(url); return; }
+        currentAudioUrl = url;
         currentAudio = new Audio(url);
-        currentAudio.onended = () => URL.revokeObjectURL(url);
+        const cleanup = () => {
+          if (currentAudioUrl === url) { URL.revokeObjectURL(url); currentAudioUrl = null; }
+        };
+        currentAudio.onended = cleanup;
+        currentAudio.onerror = cleanup;
         await currentAudio.play();
         return;
       }
     } catch (_) { /* cai para a voz do navegador */ }
   }
-  if (!('speechSynthesis' in window)) return;
+  if (seq !== speechSeq || !('speechSynthesis' in window)) return;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'pt-BR';
   const v = window.speechSynthesis.getVoices().find((x) => x.lang === 'pt-BR');
