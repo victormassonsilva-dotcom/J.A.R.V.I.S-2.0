@@ -75,12 +75,18 @@ async function fetchKlines(symbol, interval, { limit = 500, endTime, source = 's
   return data.map(parseKline);
 }
 
+const MAX_CACHE = 100;
 const cache = new Map();
 async function cached(key, ttlMs, fn) {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.ts < ttlMs) return hit.data;
   const data = await fn();
+  if (cache.has(key)) cache.delete(key);
   cache.set(key, { ts: Date.now(), data });
+  while (cache.size > MAX_CACHE) {
+    const oldest = cache.keys().next().value;
+    cache.delete(oldest);
+  }
   return data;
 }
 

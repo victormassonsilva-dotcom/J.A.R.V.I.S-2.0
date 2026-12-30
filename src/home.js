@@ -3,16 +3,9 @@
 // só dispositivos da lista (config/devices.json), só ligar/desligar, e itens perigosos são sempre recusados.
 const fs = require('fs');
 const path = require('path');
+const { norm } = require('./text');
 
 const BLOCKED = /\b(porta|portao|trancar|tranque|tranca|trancad\w*|destranc\w*|destranq\w*|fechadura|macaneta|impressora|3d|sold\w*|ar quente|forno|fogao|aquecedor|churrasqueira|serra|furadeira|ferramenta\w*)\b/;
-
-function norm(s) {
-  return String(s || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim();
-}
 
 function loadDevices(file) {
   const f = file || path.join(__dirname, '..', 'config', 'devices.json');

@@ -13,6 +13,8 @@ const { TF_MS } = require('./speech');
 const MIN_SAMPLE = 30; // abaixo disso, é cedo para concluir
 const MAX_ENTRIES = 5000;
 
+let resolveLock = null;
+
 function dir() {
   return process.env.JARVIS_DATA_DIR || path.join(__dirname, '..', 'data');
 }
@@ -36,10 +38,14 @@ function readAll() {
     .filter(Boolean);
 }
 
+// Escrita atômica (temp + rename) para evitar arquivo truncado em queda abrupta.
 function writeAll(items) {
   fs.mkdirSync(dir(), { recursive: true });
   const keep = items.slice(-MAX_ENTRIES);
-  fs.writeFileSync(file(), keep.map((x) => JSON.stringify(x)).join('\n') + (keep.length ? '\n' : ''));
+  const content = keep.map((x) => JSON.stringify(x)).join('\n') + (keep.length ? '\n' : '');
+  const tmp = `${file()}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, content);
+  fs.renameSync(tmp, file());
 }
 
 // Registra um sinal confirmado. Um sinal por ativo + tempo gráfico + candle (sem duplicar).
@@ -52,40 +58,64 @@ function log(e) {
 }
 
 // Confere os sinais em aberto com candles reais já fechados.
+// Usa lock + mescla por id para nunca sobrescrever sinais adicionados durante as chamadas de rede.
 async function resolveOpen({ fetchCandles, now = Date.now() } = {}) {
-  const fetchFn = fetchCandles || ((e) => market.fetchKlines(e.ativo, e.tf, { limit: 500, source: e.fonte || 'spot' }));
-  const all = readAll();
-  let resolvidos = 0;
-  for (const e of all) {
-    if (e.status !== 'aberto') continue;
-    let candles;
-    try {
-      candles = await fetchFn(e);
-    } catch {
-      continue; // sem rede agora: tenta na próxima vez
+  if (resolveLock) return resolveLock;
+  resolveLock = (async () => {
+    const fetchFn = fetchCandles || ((e) => market.fetchKlines(e.ativo, e.tf, { limit: 500, source: e.fonte || 'spot' }));
+    const useCache = !fetchCandles;
+    const snapshot = readAll();
+    const candleCache = new Map();
+    const updates = new Map();
+    let resolvidos = 0;
+
+    for (const e of snapshot) {
+      if (e.status !== 'aberto') continue;
+      const cacheKey = `${e.fonte || 'spot'}|${e.ativo}|${e.tf}`;
+      let candles;
+      if (useCache && candleCache.has(cacheKey)) {
+        candles = candleCache.get(cacheKey);
+      } else {
+        try {
+          candles = await fetchFn(e);
+          if (useCache) candleCache.set(cacheKey, candles);
+        } catch {
+          continue; // sem rede agora: tenta na próxima vez
+        }
+      }
+      const after = candles.filter((k) => k.t > e.candleTime && k.closeTime < now);
+      if (!after.length) continue;
+      // o 1º candle depois do sinal tem de ser o imediato; senão o histórico não alcança e não dá para conferir
+      if (after[0].t - e.candleTime > (TF_MS[e.tf] || 60000) * 1.5) {
+        updates.set(e.id, { status: 'expirado' });
+        continue;
+      }
+      const side = e.lado === 'COMPRA' ? 1 : -1;
+      const bars = { h: after.map((k) => k.h), l: after.map((k) => k.l), c: after.map((k) => k.c) };
+      const out = sim.simulateTrade(side, after[0].o, e.stop, { rr: e.rr || 2, partialR: e.partialR || 1, maxBars: 40, feePct: e.feePct ?? 0.05 }, bars, 0);
+      if (out.invalid) {
+        updates.set(e.id, { status: 'invalido' });
+        continue;
+      }
+      if (!out.done) continue; // ainda em andamento
+      updates.set(e.id, { status: 'fechado', R: out.R, resolvidoEm: now });
+      resolvidos++;
     }
-    const after = candles.filter((k) => k.t > e.candleTime && k.closeTime < now);
-    if (!after.length) continue;
-    // o 1º candle depois do sinal tem de ser o imediato; senão o histórico não alcança e não dá para conferir
-    if (after[0].t - e.candleTime > (TF_MS[e.tf] || 60000) * 1.5) {
-      e.status = 'expirado';
-      continue;
+
+    // Relê o arquivo atual antes de gravar para preservar qualquer sinal adicionado durante os awaits acima.
+    const latest = readAll();
+    if (updates.size) {
+      const merged = latest.map((item) => (updates.has(item.id) && item.status === 'aberto' ? { ...item, ...updates.get(item.id) } : item));
+      writeAll(merged);
+      return { resolvidos, abertas: merged.filter((x) => x.status === 'aberto').length };
     }
-    const side = e.lado === 'COMPRA' ? 1 : -1;
-    const bars = { h: after.map((k) => k.h), l: after.map((k) => k.l), c: after.map((k) => k.c) };
-    const out = sim.simulateTrade(side, after[0].o, e.stop, { rr: e.rr || 2, partialR: e.partialR || 1, maxBars: 40, feePct: e.feePct ?? 0.05 }, bars, 0);
-    if (out.invalid) {
-      e.status = 'invalido';
-      continue;
-    }
-    if (!out.done) continue; // ainda em andamento
-    e.status = 'fechado';
-    e.R = out.R;
-    e.resolvidoEm = now;
-    resolvidos++;
+    return { resolvidos: 0, abertas: latest.filter((x) => x.status === 'aberto').length };
+  })();
+  try {
+    return await resolveLock;
+  } finally {
+    resolveLock = null;
   }
-  writeAll(all);
-  return { resolvidos, abertas: all.filter((x) => x.status === 'aberto').length };
 }
 
 const clean = (s) => (s && s.n ? { n: s.n, acerto: Number(s.winRate.toFixed(1)), mediaR: Number(s.avgR.toFixed(2)), fatorLucro: Number.isFinite(s.pf) ? Number(s.pf.toFixed(2)) : null, totalR: Number(s.totalR.toFixed(1)) } : { n: 0 });

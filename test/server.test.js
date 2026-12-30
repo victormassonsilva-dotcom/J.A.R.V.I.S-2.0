@@ -153,3 +153,20 @@ test('/api/mundo entrega notícias, lugares e conexões para o globo', async () 
   const vazio = await (await fetch(`${base}/api/mundo?lugar=${encodeURIComponent('Chile')}`)).json();
   assert.strictEqual(vazio.itens.length, 0);
 });
+
+test('/api/analisar-imagem sem chave responde 503 sem inventar previsão', async () => {
+  const r = await fetch(`${base}/api/analisar-imagem`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ image: 'data:image/png;base64,iVBORw0KGgo=' }),
+  });
+  const j = await r.json();
+  assert.strictEqual(r.status, 503);
+  assert.strictEqual(j.ok, false);
+  assert.match(j.erro, /GROQ_API_KEY/);
+});
+
+test('URL malformada em /arquivos devolve 400 em vez de 500', async () => {
+  const r = await fetch(`${base}/arquivos/%E0%A4%A`);
+  assert.strictEqual(r.status, 400);
+});
