@@ -242,11 +242,13 @@ test('página: o menu original (CONEXÕES, CIDADES, NOMES) e o visual monocromá
 
 test('página: painel de gráfico do TradingView abre, fecha e envia imagem ao servidor', async () => {
   const p = montarPagina(await mundoDeTeste());
-  assert.ok(p.els.get('chartPanel').classList.contains('hidden'));
+  assert.match(p.html, /class="chart-panel hidden" id="chartPanel"/, 'painel começa oculto no HTML');
   vm.runInContext(p.inline, p.ctx);
   await tick();
   p.els.get('cmdChart').click();
   assert.ok(!p.els.get('chartPanel').classList.contains('hidden'), 'painel abre pelo botão');
+  assert.strictEqual(p.camadas.find((c) => c.dataset.layer === 'chart').getAttribute('aria-pressed'), 'true');
   p.els.get('chartClose').click();
   assert.ok(p.els.get('chartPanel').classList.contains('hidden'), 'painel fecha pelo X');
+  assert.strictEqual(p.camadas.find((c) => c.dataset.layer === 'chart').getAttribute('aria-pressed'), 'false');
 });

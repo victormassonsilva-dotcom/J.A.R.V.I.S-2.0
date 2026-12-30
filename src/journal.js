@@ -63,6 +63,7 @@ async function resolveOpen({ fetchCandles, now = Date.now() } = {}) {
   if (resolveLock) return resolveLock;
   resolveLock = (async () => {
     const fetchFn = fetchCandles || ((e) => market.fetchKlines(e.ativo, e.tf, { limit: 500, source: e.fonte || 'spot' }));
+    const useCache = !fetchCandles;
     const snapshot = readAll();
     const candleCache = new Map();
     const updates = new Map();
@@ -72,12 +73,12 @@ async function resolveOpen({ fetchCandles, now = Date.now() } = {}) {
       if (e.status !== 'aberto') continue;
       const cacheKey = `${e.fonte || 'spot'}|${e.ativo}|${e.tf}`;
       let candles;
-      if (candleCache.has(cacheKey)) {
+      if (useCache && candleCache.has(cacheKey)) {
         candles = candleCache.get(cacheKey);
       } else {
         try {
           candles = await fetchFn(e);
-          candleCache.set(cacheKey, candles);
+          if (useCache) candleCache.set(cacheKey, candles);
         } catch {
           continue; // sem rede agora: tenta na próxima vez
         }
